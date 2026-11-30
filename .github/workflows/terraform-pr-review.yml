@@ -38,6 +38,9 @@ jobs:
         run: |
           $PYTHON_BIN -m pip install --user openai requests checkov
 
+      - name: Add local bin to PATH
+        run: echo "$HOME/.local/bin" >> $GITHUB_PATH     
+
       - name: Terraform Init
         run: terraform init -input=false -backend-config=$BACKEND_CONFIG
 

@@ -1,4 +1,2 @@
-cat > .checkov.yml <<'EOF'
 skip-check:
   - CKV2_AWS_11
-EOF
