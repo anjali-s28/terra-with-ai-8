@@ -55,14 +55,42 @@ Risk score (Low to Critical), summary of planned changes, key resources, securit
 
 ```text
 terraform-aiops-pipeline/
-├── .github/workflows/   # PR review, prod apply, drift detection, destroy
-├── ai/                  # ai_review.py, slack_send.py
-├── envs/                # dev.tfvars, prod.tfvars
-├── screenshots/         # Pipeline, Slack and AWS evidence
-├── main.tf, variables.tf, outputs.tf, provider.tf
-├── backend.tf, backend-dev.hcl, backend-prod.hcl
-├── .tflint.hcl, .checkov.yml
-└── requirements.txt
+├── .github/
+│   └── workflows/
+│       ├── terraform-pr-review.yml
+│       ├── terraform-prod-apply.yml
+│       ├── terraform-drift-detection.yml
+│       └── terraform-destroy.yml
+├── ai/
+│   ├── ai_review.py
+│   └── slack_send.py
+├── envs/
+│   ├── dev.tfvars
+│   └── prod.tfvars
+├── screenshots/
+│   ├── 00-all-workflows.png
+│   ├── 01-runner-online.png
+│   ├── 02-ec2-runner.png
+│   ├── 03-slack-ai-report.png
+│   ├── 04-prod-apply-runs.png
+│   ├── 05-aws-vpc.png
+│   ├── 06-aws-subnet.png
+│   ├── 07-aws-security-groups.png
+│   ├── 08-s3-state-bucket.png
+│   ├── 09-drift-detection-run.png
+│   └── 10-drift-ai-report.png
+├── main.tf
+├── variables.tf
+├── outputs.tf
+├── provider.tf
+├── backend.tf
+├── backend-dev.hcl
+├── backend-prod.hcl
+├── .tflint.hcl
+├── .checkov.yml
+├── .terraform.lock.hcl
+├── requirements.txt
+└── README.md
 ```
 
 ## Getting started
