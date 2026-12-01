@@ -1,0 +1,10 @@
+# Local setup only. The GitHub Actions workflows install these inline with pip.
+
+# ai/ai_review.py (OpenAI-compatible client pointed at Ollama)
+openai>=1.0.0
+
+# ai/slack_send.py
+requests>=2.31.0
+
+# Run by the PR review workflow (Checkov security scan)
+checkov
