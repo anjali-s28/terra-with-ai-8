@@ -54,7 +54,7 @@ Risk score (Low to Critical), summary of planned changes, key resources, securit
 ## Repository layout
 
 ```text
-terra-with-ai-8/
+terraform-aiops-pipeline/
 ├── .github/workflows/   # PR review, prod apply, drift detection, destroy
 ├── ai/                  # ai_review.py, slack_send.py
 ├── envs/                # dev.tfvars, prod.tfvars
