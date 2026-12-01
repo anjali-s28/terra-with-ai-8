@@ -58,6 +58,7 @@ terraform-aiops-pipeline/
 ├── .github/workflows/   # PR review, prod apply, drift detection, destroy
 ├── ai/                  # ai_review.py, slack_send.py
 ├── envs/                # dev.tfvars, prod.tfvars
+├── screenshots/         # Pipeline, Slack and AWS evidence
 ├── main.tf, variables.tf, outputs.tf, provider.tf
 ├── backend.tf, backend-dev.hcl, backend-prod.hcl
 ├── .tflint.hcl, .checkov.yml
@@ -66,7 +67,7 @@ terraform-aiops-pipeline/
 
 ## Getting started
 
-**Requirements:** Terraform 1.10+ (`backend.tf` enforces it for `use_lockfile`), Python 3, Ollama with `llama3.2:3b`, TFLint, AWS CLI v2. The runner is Amazon Linux 2023 on `t2.xlarge` (16 GB RAM) with an IAM role.
+**Requirements:** Terraform 1.10+ (`backend.tf` enforces it for `use_lockfile`), Python 3, Ollama with `llama3.2:3b`, TFLint, AWS CLI v2. The runner is Amazon Linux 2023 on `m7i-flex.large` (16 GB RAM) with an IAM role.
 
 1. Create a private, versioned S3 bucket and set its name in `backend-dev.hcl` and `backend-prod.hcl`.
 2. Register the EC2 instance as a self-hosted runner with labels `self-hosted, linux, x64`.
