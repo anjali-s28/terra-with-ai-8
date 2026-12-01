@@ -1,4 +1,4 @@
-# Terraform AI AIOps Pipeline
+# Terraform AIOps Pipeline
 
 ![Terraform](https://img.shields.io/badge/Terraform-1.10%2B-5C4EE5?logo=terraform&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
