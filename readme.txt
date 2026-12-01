@@ -1,148 +1,100 @@
 # Terraform AI AIOps Pipeline
 
-Automated review of Terraform changes **before** they reach AWS. Every pull request is validated, linted, security-scanned, cost-estimated and then reviewed by a local AI model (Ollama). The report is posted as a PR comment and sent to Slack. Production deploys need manual approval, and a daily drift check catches manual changes made outside Terraform.
+![Terraform](https://img.shields.io/badge/Terraform-1.10%2B-5C4EE5?logo=terraform&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
+![AWS](https://img.shields.io/badge/Cloud-AWS-FF9900?logo=amazonaws&logoColor=white)
+![Ollama](https://img.shields.io/badge/AI-Ollama-000000)
 
-> **AI explains the risk. Security tools enforce the risk. Humans approve production. Terraform applies only after approval.**
+**A reviewer that reads every Terraform change before AWS does.**
 
-## How it works
+Each pull request is validated, linted, security-scanned and cost-estimated. A local AI model (Ollama) then turns the plan and tool output into a plain-language risk report, which lands in the pull request and in Slack. Production deploys wait for a human, and a daily drift check catches changes made outside Terraform.
+
+> AI explains the risk. Security tools enforce it. Humans approve production. Terraform applies only after approval.
+
+## Pipeline
 
 ```mermaid
 flowchart LR
     A[Pull request] --> B[fmt + validate]
-    B --> C[TFLint]
-    C --> D[Checkov]
-    D --> E[terraform plan]
-    E --> F[Infracost - optional]
-    F --> G[AI review with Ollama]
-    G --> H[PR comment + Slack report]
-    H --> I{Merge to main}
-    I --> J[Manual run: Production Apply]
-    J --> K[Approval via GitHub Environment]
-    K --> L[terraform apply]
-    M[Daily drift detection] -.-> N[Slack alert if drift]
+    B --> C[TFLint + Checkov]
+    C --> D[terraform plan]
+    D --> E[Infracost]
+    E --> F[AI review]
+    F --> G[PR comment + Slack]
+    G --> H{Merge}
+    H --> I[Manual prod apply]
+    I --> J[Approval gate]
+    K[Daily drift check] -.-> L[Slack alert]
 ```
 
-## Tech stack
+## What the AI report contains
 
-| Tool | Purpose |
+Risk score (Low to Critical), summary of planned changes, key resources, security, cost and best-practice findings with recommendations, an approve or reject verdict for production, and a beginner-friendly explanation.
+
+## Stack
+
+| Layer | Tools |
 |---|---|
-| Terraform | AWS infrastructure provisioning |
-| GitHub Actions | CI/CD automation |
-| Self-hosted runner (EC2) | Runs the workflows, next to Ollama |
-| AWS S3 backend | Remote Terraform state with native locking |
-| TFLint | Terraform code quality checks |
-| Checkov | Security and compliance scanning |
-| Infracost | Cloud cost estimation (optional) |
-| Ollama (`llama3.2:3b`) | Local AI review engine |
-| Python | AI review and Slack scripts |
-| Slack webhook | Sends reports to the DevOps team |
-
-## What gets deployed
-
-A small, Checkov-friendly AWS network in `ap-south-1`: VPC (DNS enabled), private subnet, internet gateway, route table and association, a locked-down default security group, a web security group (SSH and HTTP only from `my_ip`, HTTPS-only egress) and a network interface.
-
-## Repository structure
-
-```text
-.
-├── .github/workflows/
-│   ├── terraform-pr-review.yml        # PR checks + AI review + Slack + PR comment
-│   ├── terraform-prod-apply.yml       # Manual production apply (needs approval)
-│   ├── terraform-drift-detection.yml  # Daily drift check (03:30 UTC) + manual run
-│   ├── terraform-destroy.yml          # Manual destroy for dev or prod
-│   └── terraform-ai.yml               # Legacy Phase 1 workflow (disabled)
-├── ai/
-│   ├── ai_review.py                   # Builds the prompt and calls Ollama
-│   └── slack_send.py                  # Posts the report to Slack
-├── envs/
-│   ├── dev.tfvars
-│   └── prod.tfvars
-├── main.tf  variables.tf  outputs.tf  provider.tf
-├── backend.tf  backend-dev.hcl  backend-prod.hcl
-├── .tflint.hcl  .checkov.yml
-├── terraform.tfvars                   # Legacy Phase 1 values (unused, envs/ is used)
-├── requirements.txt
-└── .terraform.lock.hcl
-```
+| Infrastructure | Terraform, AWS, S3 remote state with native locking |
+| Automation | GitHub Actions on a self-hosted EC2 runner |
+| Quality and security | TFLint, Checkov, Infracost (optional) |
+| AI and alerts | Ollama (`llama3.2:3b`), Python, Slack webhook |
 
 ## Workflows
 
-| Workflow | Trigger | What it does |
+| Workflow | Trigger | Purpose |
 |---|---|---|
-| Terraform PR AI Review | Pull request, push to `main` | init, fmt, validate, TFLint, Checkov, plan, Infracost, AI review. Posts to Slack and the PR, then fails the run if TFLint or Checkov found issues |
-| Terraform Production Apply | Manual | Plans and applies `envs/prod.tfvars` after a reviewer approves the `production` environment |
-| Terraform Drift Detection | Daily at 03:30 UTC, manual | `terraform plan -detailed-exitcode` on prod. AI review of the drift, Slack alert only if drift is found |
-| Terraform Destroy | Manual (choose `dev` or `prod`) | Shows the destroy plan, sends a Slack warning, then destroys. Uses the `development` or `production` environment |
+| `terraform-pr-review.yml` | Pull request, push to `main` | Full review pipeline. Fails the run if TFLint or Checkov find issues |
+| `terraform-prod-apply.yml` | Manual | Plan and apply to prod after `production` environment approval |
+| `terraform-drift-detection.yml` | Daily 03:30 UTC, manual | Detects drift, AI review, Slack alert only when drift exists |
+| `terraform-destroy.yml` | Manual (`dev` or `prod`) | Shows destroy plan, warns on Slack, then destroys |
 
-The original Phase 1 workflow (`Terraform AI Review`, `terraform-ai.yml`) is **disabled**. It was replaced by the PR review workflow above and is kept only for history.
+`terraform-ai.yml` is the original Phase 1 workflow. It is disabled and kept for history.
 
-## Requirements
+## Repository layout
 
-- **Terraform 1.10 or newer.** `backend.tf` enforces `>= 1.10.0, < 2.0.0` because the backend files use `use_lockfile` (S3 native state locking).
-- Python 3 with the packages in `requirements.txt` (`openai`, `requests`, `checkov`).
-- Ollama with the `llama3.2:3b` model, TFLint, and AWS CLI v2 on the runner.
-
-## Setup
-
-### 1. AWS
-- Create a private S3 bucket with **versioning** enabled and put its name in `backend-dev.hcl` and `backend-prod.hcl`.
-- Launch the runner: Amazon Linux 2023, `t2.xlarge` (16 GB RAM is required for Ollama), 50 GB volume, with an IAM role attached.
-
-### 2. Runner (EC2)
-```bash
-sudo dnf install -y git unzip python3 python3-pip
-# Terraform 1.10+ (HashiCorp repo), AWS CLI v2, then Ollama:
-curl -fsSL https://ollama.com/install.sh | sh
-sudo systemctl enable --now ollama
-ollama pull llama3.2:3b
+```text
+terra-with-ai-8/
+├── .github/workflows/   # PR review, prod apply, drift detection, destroy
+├── ai/                  # ai_review.py, slack_send.py
+├── envs/                # dev.tfvars, prod.tfvars
+├── main.tf, variables.tf, outputs.tf, provider.tf
+├── backend.tf, backend-dev.hcl, backend-prod.hcl
+├── .tflint.hcl, .checkov.yml
+└── requirements.txt
 ```
-Register it as a GitHub self-hosted runner (Settings → Actions → Runners), labels `self-hosted, linux, x64`.
 
-### 3. GitHub
-**Variables** (Settings → Secrets and variables → Actions → Variables)
+## Getting started
 
-| Name | Value |
-|---|---|
-| `TF_ENV` | `prod` (the PR workflow uses it to pick `envs/<env>.tfvars` and `backend-<env>.hcl`) |
-| `OLLAMA_MODEL` | `llama3.2:3b` |
-| `OLLAMA_BASE_URL` | `http://localhost:11434/v1` |
-| `PYTHON_BIN` | `python3` |
+**Requirements:** Terraform 1.10+ (`backend.tf` enforces it for `use_lockfile`), Python 3, Ollama with `llama3.2:3b`, TFLint, AWS CLI v2. The runner is Amazon Linux 2023 on `t2.xlarge` (16 GB RAM) with an IAM role.
 
-**Secrets**
+1. Create a private, versioned S3 bucket and set its name in `backend-dev.hcl` and `backend-prod.hcl`.
+2. Register the EC2 instance as a self-hosted runner with labels `self-hosted, linux, x64`.
+3. Add these in **Settings > Secrets and variables > Actions**:
 
-| Name | Required | Purpose |
+| Type | Name | Value |
 |---|---|---|
-| `SLACK_WEBHOOK_URL` | Yes | Slack reports |
-| `INFRACOST_API_KEY` | No | Cost estimate (skipped when missing) |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Only without an EC2 IAM role | AWS access |
+| Variable | `TF_ENV` | `prod` |
+| Variable | `OLLAMA_MODEL` | `llama3.2:3b` |
+| Variable | `OLLAMA_BASE_URL` | `http://localhost:11434/v1` |
+| Variable | `PYTHON_BIN` | `python3` |
+| Secret | `SLACK_WEBHOOK_URL` | your Slack webhook |
+| Secret | `INFRACOST_API_KEY` | optional |
 
-**Environments** (Settings → Environments): create `production` with **Required reviewers**, and `development`.
+4. Under **Settings > Environments**, create `production` (with required reviewers) and `development`.
 
-## Run locally (on the runner)
+## Run locally
 
 ```bash
-pip install -r requirements.txt   # the workflows install these inline, so this is for local runs
-
-terraform init -backend-config=backend-dev.hcl   # add -reconfigure when switching env
-terraform fmt -recursive
-terraform validate
+pip install -r requirements.txt
+terraform init -backend-config=backend-dev.hcl
 terraform plan -var-file=envs/dev.tfvars -out=tfplan
 terraform show -no-color tfplan > tfplan.txt
-
 python3 ai/ai_review.py > ai-report.txt
-cat ai-report.txt
-
-export SLACK_WEBHOOK_URL="<your webhook>"
-python3 ai/slack_send.py
 ```
 
-## Test drift detection
+## Design notes
 
-Add a tag to the security group in the AWS console, then run **Terraform Drift Detection** from the Actions tab. You should get a Slack alert.
-
-## Security notes
-
-- `.checkov.yml` skips `CKV2_AWS_11` (VPC Flow Logs) to keep the demo simple. Enable flow logs for real production use.
-- `envs/dev.tfvars` intentionally allows `0.0.0.0/0` so the scanners and the AI have something to flag. Set `my_ip` in `envs/prod.tfvars` to your own `/32`.
-- State files, plan output, reports and `.env` are git-ignored.
+- `CKV2_AWS_11` (VPC Flow Logs) is skipped in `.checkov.yml` to keep the demo simple. Enable it for real production.
+- `envs/dev.tfvars` allows `0.0.0.0/0` on purpose, so the scanners and the AI have something to catch. Set `my_ip` in `envs/prod.tfvars` to your own `/32`.
 - Never commit webhook URLs, tokens or AWS keys. Use GitHub Secrets.
